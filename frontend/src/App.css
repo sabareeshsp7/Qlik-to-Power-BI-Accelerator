@@ -1,0 +1,22 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; }
+.App { max-width: 1400px; margin: 0 auto; background: white; min-height: 100vh; }
+header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px 30px; }
+header h1 { font-size: 28px; font-weight: 600; }
+nav { display: flex; background: #fff; border-bottom: 2px solid #e0e0e0; padding: 0 20px; }
+nav button { padding: 15px 25px; border: none; background: none; cursor: pointer; font-size: 15px; color: #666; border-bottom: 3px solid transparent; transition: all 0.3s; }
+nav button:hover { color: #667eea; }
+nav button.active { color: #667eea; border-bottom-color: #667eea; font-weight: 600; }
+main { padding: 30px; }
+.tab-content section { margin-bottom: 30px; padding: 20px; background: #fafafa; border-radius: 8px; }
+.tab-content h2 { margin-bottom: 20px; color: #333; }
+.tab-content h3 { margin-bottom: 12px; font-size: 16px; color: #555; }
+textarea, input[type="text"] { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: 'Courier New', monospace; margin-bottom: 10px; resize: vertical; }
+input[type="file"] { margin-bottom: 10px; padding: 8px; }
+button { background: #667eea; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background 0.3s; }
+button:hover:not(:disabled) { background: #5568d3; }
+button:disabled { background: #ccc; cursor: not-allowed; }
+.result { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 6px; overflow-x: auto; font-size: 13px; max-height: 500px; overflow-y: auto; }
+.loader { text-align: center; padding: 20px; color: #667eea; font-weight: 600; }
+.error { color: #e53e3e; background: #fff5f5; padding: 12px; border-radius: 6px; border-left: 4px solid #e53e3e; margin-top: 10px; }
+label { margin-right: 15px; cursor: pointer; }

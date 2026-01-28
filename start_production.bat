@@ -1,0 +1,9 @@
+@echo off
+echo Starting FastAPI Backend...
+start cmd /k "uvicorn api.main:app --reload"
+timeout /t 3 /nobreak >nul
+echo Starting React Frontend...
+start cmd /k "cd /d C:\QliktoPowerBI\frontend && npm start"
+echo Production environment starting...
+echo Backend: http://localhost:8000
+echo Frontend: http://localhost:3000
