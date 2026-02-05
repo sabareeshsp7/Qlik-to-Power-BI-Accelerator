@@ -6,64 +6,263 @@ const DaxTab = () => {
   const [script, setScript] = useState('');
   const [expression, setExpression] = useState('');
   const [csvFile, setCsvFile] = useState(null);
-  const [result, setResult] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [validationResult, setValidationResult] = useState(null);
+  const [daxResult, setDaxResult] = useState('');
+  const [batchResult, setBatchResult] = useState('');
+  const [loadingValidation, setLoadingValidation] = useState(false);
+  const [loadingConvert, setLoadingConvert] = useState(false);
+  const [loadingBatch, setLoadingBatch] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   const handleValidate = async () => {
-    setLoading(true);
+    setLoadingValidation(true);
+    setValidationResult(null);
     try {
       const res = await validateModel(script);
-      setResult(JSON.stringify(res.data.result, null, 2));
+      const data = res.data.result;
+      const parsedData = typeof data === 'string' ? JSON.parse(data) : data;
+      setValidationResult(parsedData);
     } catch (err) {
-      setResult('Error: ' + err.message);
+      setValidationResult({ error: err.message });
     }
-    setLoading(false);
+    setLoadingValidation(false);
   };
 
   const handleConvert = async () => {
-    setLoading(true);
+    setLoadingConvert(true);
+    setDaxResult('');
     try {
       const res = await convertDax(expression);
-      setResult(res.data.dax);
+      setDaxResult(res.data.dax);
     } catch (err) {
-      setResult('Error: ' + err.message);
+      setDaxResult('Error: ' + err.message);
     }
-    setLoading(false);
+    setLoadingConvert(false);
   };
 
   const handleBatch = async () => {
     if (!csvFile) return;
-    setLoading(true);
+    setLoadingBatch(true);
+    setBatchResult('');
     const text = await csvFile.text();
     try {
       const res = await batchConvertDax(text);
-      setResult(res.data.csv);
+      setBatchResult(res.data.csv);
     } catch (err) {
-      setResult('Error: ' + err.message);
+      setBatchResult('Error: ' + err.message);
     }
-    setLoading(false);
+    setLoadingBatch(false);
+  };
+
+  const parseCsvToTable = (csvText) => {
+    const lines = csvText.trim().split('\n');
+    if (lines.length < 2) return null;
+    
+    const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+    const rows = lines.slice(1).map(line => {
+      const values = [];
+      let current = '';
+      let inQuotes = false;
+      
+      for (let char of line) {
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          values.push(current.trim().replace(/"/g, ''));
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      values.push(current.trim().replace(/"/g, ''));
+      return values;
+    });
+    
+    return { headers, rows };
   };
 
   return (
     <div className="tab-content">
       <h2>DAX Converter</h2>
+      
+      {/* Step 1: Validation */}
       <section>
-        <h3>Validate Data Model</h3>
-        <textarea value={script} onChange={(e) => setScript(e.target.value)} placeholder="Qlik Script" rows={6} />
-        <button onClick={handleValidate} disabled={loading}>Validate</button>
+        <h3>Step 1: Validate Data Model</h3>
+        <textarea 
+          value={script} 
+          onChange={(e) => setScript(e.target.value)} 
+          placeholder="Paste your Qlik Script here..." 
+          rows={8} 
+        />
+        <button onClick={handleValidate} disabled={loadingValidation}>
+          {loadingValidation ? 'Validating...' : 'Validate Model'}
+        </button>
       </section>
+
+      {loadingValidation && (
+        <div className="loading-section">
+          <div className="loading-spinner"></div>
+          <div className="loading-text">Validating data model...</div>
+        </div>
+      )}
+
+      {validationResult && !validationResult.error && (
+        <section className="success-section">
+          <div className="success-badge">Model Validated</div>
+          
+          {validationResult.tables && (
+            <div className="table-container">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Table Name</th>
+                    <th>Columns</th>
+                    <th>Column Count</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(validationResult.tables).map(([tableName, columns], index) => (
+                    <tr key={tableName}>
+                      <td>{index}</td>
+                      <td><strong>{tableName}</strong></td>
+                      <td>{Array.isArray(columns) ? columns.join(', ') : columns}</td>
+                      <td>{Array.isArray(columns) ? columns.length : 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="json-toggle">
+            <button 
+              className="secondary-btn" 
+              onClick={() => setShowRawJson(!showRawJson)}
+            >
+              {showRawJson ? 'Hide' : 'View'} Raw JSON
+            </button>
+          </div>
+
+          {showRawJson && (
+            <pre className="result">{JSON.stringify(validationResult, null, 2)}</pre>
+          )}
+        </section>
+      )}
+
+      {validationResult && validationResult.error && (
+        <div className="error">{validationResult.error}</div>
+      )}
+
+      {/* Step 2: Single Expression */}
       <section>
-        <h3>Single Convert</h3>
-        <textarea value={expression} onChange={(e) => setExpression(e.target.value)} placeholder="Qlik Expression" rows={4} />
-        <button onClick={handleConvert} disabled={loading}>Convert to DAX</button>
+        <h3>Step 2: Convert Single Expression</h3>
+        <textarea 
+          value={expression} 
+          onChange={(e) => setExpression(e.target.value)} 
+          placeholder="Enter Qlik Expression to convert..." 
+          rows={5} 
+        />
+        <button onClick={handleConvert} disabled={loadingConvert || !validationResult}>
+          {loadingConvert ? 'Converting...' : 'Convert to DAX'}
+        </button>
+        {!validationResult && (
+          <p style={{ color: '#dc2626', fontSize: '14px', marginTop: '8px' }}>
+            Please validate data model first (Step 1)
+          </p>
+        )}
       </section>
+
+      {loadingConvert && (
+        <div className="loading-section">
+          <div className="loading-spinner"></div>
+          <div className="loading-text">Converting to DAX...</div>
+        </div>
+      )}
+
+      {daxResult && !daxResult.startsWith('Error:') && (
+        <section className="dax-result-section">
+          <div className="dax-header">
+            <h3>DAX - Converted Expression</h3>
+            <button className="copy-btn" onClick={() => navigator.clipboard.writeText(daxResult)}>
+              Copy code
+            </button>
+          </div>
+          <div className="dax-code-block">
+            <pre className="dax-code">{daxResult}</pre>
+          </div>
+        </section>
+      )}
+
+      {daxResult && daxResult.startsWith('Error:') && (
+        <div className="error">{daxResult}</div>
+      )}
+
+      {/* Step 3: Batch Convert */}
       <section>
-        <h3>Batch Convert</h3>
-        <input type="file" accept=".csv" onChange={(e) => setCsvFile(e.target.files[0])} />
-        <button onClick={handleBatch} disabled={loading}>Batch Convert</button>
+        <h3>Step 3: Batch Convert (CSV)</h3>
+        <input 
+          type="file" 
+          accept=".csv" 
+          onChange={(e) => setCsvFile(e.target.files[0])} 
+        />
+        <button onClick={handleBatch} disabled={loadingBatch || !csvFile || !validationResult}>
+          {loadingBatch ? 'Processing...' : 'Batch Convert'}
+        </button>
+        {!validationResult && (
+          <p style={{ color: '#dc2626', fontSize: '14px', marginTop: '8px' }}>
+            Please validate data model first (Step 1)
+          </p>
+        )}
       </section>
-      {loading && <div className="loader">Converting...</div>}
-      {result && <pre className="result">{result}</pre>}
+
+      {loadingBatch && (
+        <div className="loading-section">
+          <div className="loading-spinner"></div>
+          <div className="loading-text">Processing batch conversion...</div>
+        </div>
+      )}
+
+      {batchResult && !batchResult.startsWith('Error:') && (() => {
+        const tableData = parseCsvToTable(batchResult);
+        return tableData ? (
+          <section className="batch-result-section">
+            <div className="success-badge">Batch conversion completed</div>
+            <h3>Converted Measures</h3>
+            <div className="table-container">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    {tableData.headers.map((header, idx) => (
+                      <th key={idx}>{header}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {tableData.rows.map((row, rowIdx) => (
+                    <tr key={rowIdx}>
+                      <td>{rowIdx}</td>
+                      {row.map((cell, cellIdx) => (
+                        <td key={cellIdx}>{cell}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : (
+          <section>
+            <h3>Batch Results</h3>
+            <pre className="result">{batchResult}</pre>
+          </section>
+        );
+      })()}
+
+      {batchResult && batchResult.startsWith('Error:') && (
+        <div className="error">{batchResult}</div>
+      )}
     </div>
   );
 };
@@ -88,19 +287,60 @@ const BackendTab = () => {
   return (
     <div className="tab-content">
       <h2>Backend Converter</h2>
-      <textarea value={script} onChange={(e) => setScript(e.target.value)} placeholder="Qlik Data Load Script" rows={10} />
-      <div>
-        <label><input type="radio" value="transformation" checked={mode === 'transformation'} onChange={(e) => setMode(e.target.value)} /> Transformation</label>
-        <label><input type="radio" value="extraction" checked={mode === 'extraction'} onChange={(e) => setMode(e.target.value)} /> Extraction</label>
-      </div>
-      <button onClick={handleConvert} disabled={loading}>Convert to PySpark</button>
-      {loading && <div className="loader">Converting...</div>}
-      {result && (
-        <div>
-          {result.pyspark_code && <div><h3>PySpark Code</h3><pre className="result">{result.pyspark_code}</pre></div>}
-          {result.semantic_model && <div><h3>Semantic Model</h3><pre className="result">{JSON.stringify(result.semantic_model, null, 2)}</pre></div>}
-          {result.error && <div className="error">{result.error}</div>}
+      
+      <section>
+        <h3>Qlik Data Load Script</h3>
+        <textarea 
+          value={script} 
+          onChange={(e) => setScript(e.target.value)} 
+          placeholder="Paste your Qlik data load script here..." 
+          rows={12} 
+        />
+        
+        <div style={{ marginTop: '16px', marginBottom: '16px' }}>
+          <label>
+            <input 
+              type="radio" 
+              value="transformation" 
+              checked={mode === 'transformation'} 
+              onChange={(e) => setMode(e.target.value)} 
+            />
+            Transformation Mode
+          </label>
+          <label>
+            <input 
+              type="radio" 
+              value="extraction" 
+              checked={mode === 'extraction'} 
+              onChange={(e) => setMode(e.target.value)} 
+            />
+            Extraction Mode
+          </label>
         </div>
+        
+        <button onClick={handleConvert} disabled={loading}>
+          {loading ? 'Converting...' : 'Convert to PySpark'}
+        </button>
+      </section>
+
+      {result && (
+        <>
+          {result.pyspark_code && (
+            <section>
+              <h3>PySpark Code</h3>
+              <pre className="result">{result.pyspark_code}</pre>
+            </section>
+          )}
+          {result.semantic_model && (
+            <section>
+              <h3>Semantic Model</h3>
+              <pre className="result">{JSON.stringify(result.semantic_model, null, 2)}</pre>
+            </section>
+          )}
+          {result.error && (
+            <div className="error">{result.error}</div>
+          )}
+        </>
       )}
     </div>
   );
@@ -130,16 +370,43 @@ const VizTab = () => {
   return (
     <div className="tab-content">
       <h2>Visualization Converter</h2>
-      <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Dashboard Name" />
-      <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files[0])} />
-      <button onClick={handleConvert} disabled={loading}>Convert Dashboard</button>
-      {loading && <div className="loader">Analyzing...</div>}
+      
+      <section>
+        <h3>Dashboard Details</h3>
+        <input 
+          type="text" 
+          value={name} 
+          onChange={(e) => setName(e.target.value)} 
+          placeholder="Enter dashboard name..." 
+        />
+        <input 
+          type="file" 
+          accept="image/*" 
+          onChange={(e) => setImage(e.target.files[0])} 
+        />
+        <button onClick={handleConvert} disabled={loading || !name || !image}>
+          {loading ? 'Analyzing Dashboard...' : 'Convert Dashboard'}
+        </button>
+      </section>
+
       {result && (
-        <div>
-          {result.specification && <div><h3>Specification</h3><pre className="result">{JSON.stringify(result.specification, null, 2)}</pre></div>}
-          {result.pbix_structure && <div><h3>PBIX Structure</h3><pre className="result">{JSON.stringify(result.pbix_structure, null, 2)}</pre></div>}
-          {result.error && <div className="error">{result.error}</div>}
-        </div>
+        <>
+          {result.specification && (
+            <section>
+              <h3>Dashboard Specification</h3>
+              <pre className="result">{JSON.stringify(result.specification, null, 2)}</pre>
+            </section>
+          )}
+          {result.pbix_structure && (
+            <section>
+              <h3>Power BI Structure</h3>
+              <pre className="result">{JSON.stringify(result.pbix_structure, null, 2)}</pre>
+            </section>
+          )}
+          {result.error && (
+            <div className="error">{result.error}</div>
+          )}
+        </>
       )}
     </div>
   );

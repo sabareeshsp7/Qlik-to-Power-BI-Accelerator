@@ -1,6 +1,7 @@
 .env
 __pycache__/
 *.pyc
+.vscode/
 outputs/
 examples/
 node_modules/

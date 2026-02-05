@@ -142,12 +142,23 @@ with tab2:
 with tab3:
     st.header("Visualization Converter")
     
+    if 'viz_result' not in st.session_state:
+        st.session_state.viz_result = None
+    
     viz_converter = VizConverter()
     
-    dashboard_name = st.text_input("Dashboard Name", key="viz_name")
-    image_file = st.file_uploader("Upload Dashboard Screenshot", type=["png", "jpg", "jpeg"], key="viz_upload")
+    col_left, col_right = st.columns([3, 1])
+    with col_left:
+        dashboard_name = st.text_input("Dashboard Name", key="viz_name")
+        image_file = st.file_uploader("Upload Dashboard Screenshot", type=["png", "jpg", "jpeg"], key="viz_upload")
+    with col_right:
+        st.write("")
+        st.write("")
+        if st.session_state.viz_result and st.button("New Conversion", key="reset_viz"):
+            st.session_state.viz_result = None
+            st.rerun()
     
-    if image_file and dashboard_name and st.button("Convert Dashboard", key="convert_dashboard"):
+    if image_file and dashboard_name and st.button("Convert Dashboard", key="convert_dashboard") and not st.session_state.viz_result:
         progress_bar = st.progress(0)
         status_text = st.empty()
         
@@ -186,30 +197,65 @@ with tab3:
         progress_bar.progress(100)
         status_text.text(f"Conversion completed in {elapsed} seconds")
         
+        st.session_state.viz_result = {"result": result, "elapsed": elapsed}
+    
+    if st.session_state.viz_result:
+        result = st.session_state.viz_result["result"]
+        elapsed = st.session_state.viz_result["elapsed"]
+        
         if "error" in result or result.get("status") == "failed":
             st.error(f"Conversion failed: {result.get('error', 'Unknown error')}")
             if "traceback" in result:
                 with st.expander("Error Details"):
                     st.code(result["traceback"])
         else:
-            st.success("Power BI report generated successfully")
+            st.success(f"Successfully detected {result.get('visual_count', 0)} visuals")
             
-            col1, col2 = st.columns([2, 1])
+            col1, col2, col3 = st.columns(3)
             
             with col1:
                 st.metric("Visuals Detected", result.get('visual_count', 0))
             with col2:
                 st.metric("Canvas Size", f"{result['dimensions']['width']}x{result['dimensions']['height']}")
+            with col3:
+                st.metric("Processing Time", f"{elapsed}s")
             
             if result.get("pbix_file") and os.path.exists(result["pbix_file"]):
-                with open(result["pbix_file"], "rb") as f:
-                    st.download_button(
-                        label="Download Power BI File (.pbix)",
-                        data=f,
-                        file_name=os.path.basename(result["pbix_file"]),
-                        mime="application/octet-stream",
-                        type="primary",
-                        use_container_width=True
-                    )
+                st.warning("""
+Microsoft Power BI validates cryptographic signatures in files. Only Power BI Desktop can create valid files.
+This automation script launches Power BI Desktop and guides you through the creation process.
+                """)
                 
-                st.info("Open the downloaded .pbix file in Power BI Desktop. All data is embedded and visuals will render automatically.")
+                with open(result["pbix_file"], "rb") as f:
+                    script_data = f.read()
+                st.download_button(
+                    label="Download PowerShell Script",
+                    data=script_data,
+                    file_name=os.path.basename(result["pbix_file"]),
+                    mime="text/plain",
+                    type="primary",
+                    use_container_width=True,
+                    key="dl_script"
+                )
+                
+                guide_file = result.get("guide_file")
+                if guide_file and os.path.exists(guide_file):
+                    with open(guide_file, "rb") as gf:
+                        csv_data = gf.read()
+                    st.download_button("Download Data CSV", csv_data, os.path.basename(guide_file), "text/csv", key="dl_csv")
+                
+                st.info(f"""
+How to Use:
+
+1. Download both files (PowerShell script and CSV data)
+2. Right-click the .ps1 file and select "Run with PowerShell"
+3. Power BI Desktop will open automatically
+4. Follow the instructions in the PowerShell window
+5. Create {result.get('visual_count', 0)} visuals as specified
+6. Save the file as .pbix
+
+Result: Complete Power BI file with all visualizations working correctly.
+                """)
+                
+                if result.get('visual_count', 0) < 5:
+                    st.warning("Note: If you expected more visuals, try uploading a higher resolution image (min 1920x1080 recommended for complex dashboards)")

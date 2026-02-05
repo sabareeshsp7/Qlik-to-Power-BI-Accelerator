@@ -1,0 +1,178 @@
+Sample 1 --------------------------------------------------
+
+Products2:
+LOAD * INLINE [
+    ProductID, ProductName
+    1, Apple
+    2, Banana
+    3, Carrot
+    4, Date
+    5, Eggplant
+];
+ 
+Left Join
+ 
+Products1:
+LOAD * INLINE [
+    ProductID, CategoryID
+    1, 10
+    2, 10
+    3, 20
+    4, 20
+    5, 30
+];
+
+
+Sample 2 --------------------------------------------------
+
+Products:
+LOAD * INLINE [
+    ProductID, ProductName, CategoryID
+    1, Apple, 10
+    2, Banana, 10
+    3, Carrot, 20
+    4, Date, 20
+    5, Eggplant, 30
+];
+ 
+Categories:
+LOAD * INLINE [
+    CategoryID, CategoryName
+    10, Fruits
+    20, Vegetables
+    30, Others
+];
+
+LEFT JOIN (Products)
+LOAD
+    CategoryID,
+    CategoryName
+RESIDENT Categories;
+
+TransformedProducts:
+LOAD
+    ProductID,
+    Upper(Trim(ProductName)) AS CleanProductName, // uppercase and trimmed
+    CategoryName,
+    Len(ProductName) AS NameLength, // string length
+    Left(ProductName, 2) AS Prefix, // first 2 characters
+    '2025-01-01' AS LoadDateRaw,
+    Date('2025-01-01', 'YYYY-MM-DD') AS LoadDateFormatted
+RESIDENT Products;
+DROP TABLE Products;
+DROP TABLE Categories;
+
+
+Sample 3 --------------------------------------------------
+
+
+TempTable1:
+LOAD * INLINE [
+    ID, Name, Age, Department, Salary
+    1, John, 35, IT, 55000
+    2, Alice, 28, HR, 45000
+    3, Bob, 40, IT, 60000
+    4, Carol, 30, Marketing, 48000
+];
+
+TempTable2:
+LOAD
+    ID,
+    Name,
+    Age,
+    Department,
+    Salary,
+    Upper(Name) AS UpperName,           // Function 1: Upper
+    Len(Name) AS NameLength,            // Function 2: Len
+    Floor(Salary / 1000) AS SalaryK,    // Function 3: Floor
+    Date(Today(), 'YYYY-MM-DD') AS TodayDate,  // Function 4: Date
+    If(Age > 30, 'Senior', 'Junior') AS EmployeeLevel  // Function 5: If
+RESIDENT TempTable1;
+
+DROP TABLE TempTable1;
+
+Sample 4 --------------------------------------------------
+
+TempTable1:
+LOAD * INLINE [
+    Department, Sales, Date
+    IT, 12000, 2023-06-01
+    HR, 5000, 2023-06-02
+    IT, 15000, 2023-06-03
+    Marketing, 8000, 2023-06-04
+    IT, 13000, 2023-06-05
+];
+
+TempTable2:
+LOAD
+    Department,
+    Sum(Sales) AS TotalSales,    // Function 6: Sum
+    Avg(Sales) AS AvgSales,      // Function 7: Avg
+    Max(Sales) AS MaxSales,      // Function 8: Max
+    Min(Sales) AS MinSales,      // Function 9: Min
+    Date(Date, 'YYYY-MM-DD') AS SalesDate // Function 10: Date
+RESIDENT TempTable1
+GROUP BY Department;
+
+DROP TABLE TempTable1;
+
+
+Sample 5 --------------------------------------------------
+DepartmentMap:
+MAPPING LOAD * INLINE [
+    Department, DepartmentHead
+    IT, Peter
+    HR, Emma
+    Marketing, Lucy
+];
+
+TempTable1:
+LOAD * INLINE [
+    ID, Name, Department
+    1, John, IT
+    2, Alice, HR
+    3, Bob, IT
+    4, Carol, Marketing
+];
+
+TempTable2:
+LOAD
+    ID,
+    Name,
+    Department,
+    ApplyMap('DepartmentMap', Department, 'Unknown') AS DepartmentHead,   // Function 11: ApplyMap
+    If(Department = 'IT', 'Tech', 'Non-Tech') AS DepartmentType,          // Function 12: If
+    Upper(Department) AS UpperDepartment,                                  // Function 13: Upper
+    Date(Today(), 'YYYY-MM-DD') AS TodayDate,                             // Function 14: Date
+    Date(Date(Date, 'YYYY-MM-DD'), 'YYYY-MM-DD') AS FormattedDate        // Function 15: Date
+RESIDENT TempTable1;
+
+DROP TABLE TempTable1;
+DROP TABLE DepartmentMap;
+
+
+Sample 6 --------------------------------------------------\
+
+TempTable1:
+LOAD * INLINE [
+    ID, Name, DOB, StartDate
+    1, John, 1988-07-12, 2023-06-01
+    2, Alice, 1993-11-05, 2022-03-21
+    3, Bob, 1980-04-20, 2024-01-01
+    4, Carol, 1990-09-15, 2023-01-01
+];
+
+TempTable2:
+LOAD
+    ID,
+    Name,
+    DOB,
+    StartDate,
+    Date(Date(DOB, 'YYYY-MM-DD'), 'YYYY-MM-DD') AS FormattedDOB,   // Function 16: Date
+    Year(Today()) - Year(DOB) AS Age,                              // Function 17: Year and Date difference
+    Date(Today() - StartDate, 'D') AS DaysSinceStart,               // Function 18: Date difference
+    Left(Name, 2) AS NamePrefix,                                    // Function 19: Left
+    SubField(Name, 'o', 1) AS FirstOInName                          // Function 20: SubField
+RESIDENT TempTable1;
+
+DROP TABLE TempTable1;
